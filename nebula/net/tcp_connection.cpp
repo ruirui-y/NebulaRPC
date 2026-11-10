@@ -93,8 +93,14 @@ std::uint64_t TcpConnection::OverloadCloseCount() const noexcept
 
 void TcpConnection::ForceClose()
 {
+    if (loop_->IsInLoopThread())
+    {
+        ForceCloseInLoop();
+        return;
+    }
+
     auto self = shared_from_this();
-    loop_->RunInLoop([self]
+    loop_->QueueInLoop([self]
         {
             self->ForceCloseInLoop();
         });
@@ -143,14 +149,23 @@ void TcpConnection::Flush()
 void TcpConnection::Shutdown()
 {
     State expected = State::kConnected;
-    if (state_.compare_exchange_strong(expected, State::kDisconnecting))
+    if (!state_.compare_exchange_strong(expected, State::kDisconnecting))
     {
-        auto self = shared_from_this();
-        loop_->RunInLoop([self]
-            {
-                self->ShutdownInLoop();
-            });
+        return;
     }
+
+    // 状态已经切成「正在关」，剩下只是把关闭动作排进 loop。
+    if (loop_->IsInLoopThread())
+    {
+        ShutdownInLoop();
+        return;
+    }
+
+    auto self = shared_from_this();
+    loop_->QueueInLoop([self]
+        {
+            self->ShutdownInLoop();
+        });
 }
 
 void TcpConnection::ConnectEstablished()

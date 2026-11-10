@@ -41,6 +41,7 @@ public:
     void Write(std::string data);
     void Flush();
     void Shutdown();
+    void ForceClose();
 
     void SetConnectionCallback(ConnectionCallback cb)
     {
@@ -68,8 +69,6 @@ public:
     void SetMaxOutputBufferBytes(std::size_t limit) noexcept;
     // 输入水位：单次读事件后残留的可读字节仍越线即断连，0 表示不限制
     void SetMaxInputBufferBytes(std::size_t limit) noexcept;
-
-    void ForceClose();
 
     // 只能在所属 loop 线程读
     [[nodiscard]] std::size_t PendingOutputBytes() const noexcept;
