@@ -140,7 +140,7 @@ void TcpServer::NewConnection(int socket_fd)
     EventLoop* io_loop = thread_pool_->GetNextLoop();
 
     std::ostringstream name;
-    name << "conn-" << next_connection_id_++;
+    name << "conn_" << next_connection_id_++;
     auto connection = std::make_shared<TcpConnection>(io_loop, socket_fd, name.str());
     connections_.emplace(connection->Name(), connection);
 
