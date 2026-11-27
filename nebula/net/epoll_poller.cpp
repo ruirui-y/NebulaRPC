@@ -41,8 +41,10 @@ void EPollPoller::Poll(int timeout_ms, ChannelList* active_channels)
         return;
     }
 
+    // epoll_wait 被信号打断是常态，返回等下一轮即可；其他错误继续往下跑只会空转，把问题藏到现象层。
     if (event_count < 0 && errno != EINTR)
     {
+        throw std::runtime_error("epoll_wait failed: " + std::string(std::strerror(errno)));
     }
 }
 
