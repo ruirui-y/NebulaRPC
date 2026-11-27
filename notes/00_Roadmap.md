@@ -1317,7 +1317,8 @@ Connector 每轮重连尝试失败
 -   锁竞争
 -   分配优化
 
-状态：未开始（Release/ASan/UBSan preset 已就绪）
+状态：**已落地（2026-10-28）**。压测工具、基线数据、多轮热点优化与火焰图都有了；
+缺口是内存曲线、大 payload 场景和一份独立的 md 报告，见本节末尾「已落地 / 未完成」。
 
 ### 实现细节
 
@@ -1355,6 +1356,26 @@ linux-asan / linux-ubsan     内存与未定义行为（已有 preset）
 - 产出一份性能报告（场景 x 指标矩阵 + 火焰图结论）；
 - 每次优化都有 before/after 数据支撑。
 
+#### 已落地 / 未完成（2026-10-28 核实）
+
+已落地：
+
+- 压测工具 `examples/rpc_echo/rpc_echo_fixed_inflight_client.cpp`：固定窗口 closed-loop，
+  输出 QPS / P50 / P95 / P99 / P999 / 失败数 / wall time，`--csv` 落盘；
+  机器、绑核、参数一并写进同目录 `environment.txt`。
+- 基线：4 conn × window 512、128 B payload、loopback、Release —— 2,277,705 QPS / P99 1.45 ms；
+  window 1024（在途 4096）—— 3,351,427 QPS / P99 2.04 ms。原始 CSV 在 `perf-profiles/`。
+- 多轮热点优化，每轮留了 before/after 采样：TimerNotify 免 `std::function`、
+  TimerSlot + 索引堆、`RecordMetrics` 按 `MethodDescriptor*` 分桶、EventLoop 双缓冲清空时机、
+  Encode 直写 output、`SerializeWithCachedSizesToArray`、Decode 零拷贝视图、四级时间轮。
+- 火焰图与逐轮分析：`drawio/NebulaRPC_vs_bRPC_真实异步并发重测.drawio`。
+
+未完成：
+
+- 大 payload、多机、真实业务负载三种场景没跑；
+- heaptrack 内存曲线没跑（仍是全项目唯一一条「机制在、数据没测」）；
+- 没有独立的 md 性能报告，结论目前散在 drawio 与上面这份清单里。
+
 ------------------------------------------------------------------------
 
 ## 13. bRPC / gRPC 对照
@@ -1370,7 +1391,9 @@ linux-asan / linux-ubsan     内存与未定义行为（已有 preset）
 -   性能差异分析
 -   设计取舍总结
 
-状态：未开始
+状态：**部分落地**。bRPC 侧做到火焰图对照（`perf-profiles/brpc/`，结论在
+`drawio/NebulaRPC_vs_bRPC_真实异步并发重测.drawio`）；gRPC 没接，
+并发梯度 × 场景的完整数据矩阵没跑，「差多少、差在哪」目前只有火焰图层面的定性结论。
 
 ### 实现细节
 
