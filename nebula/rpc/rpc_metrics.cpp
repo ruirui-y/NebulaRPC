@@ -123,11 +123,21 @@ std::string RpcMetrics::Dump() const
     // 溢出桶无上界，打印成 ">1000ms" 而不是编一个数字
     const auto format_percentile = [](std::int64_t us) -> std::string
     {
+        // 逐段 += 而不是链式 ">" + std::to_string(...) + "ms"，后者会让 GCC 12 报 -Wrestrict 误报。
+        std::string text;
+
         if (us < 0)
         {
-            return ">" + std::to_string(LatencyHistogram::kBoundsUs.back() / 1000) + "ms";
+            text += '>';
+            text += std::to_string(LatencyHistogram::kBoundsUs.back() / 1000);
         }
-        return std::to_string(us / 1000) + "ms";
+        else
+        {
+            text += std::to_string(us / 1000);
+        }
+
+        text += "ms";
+        return text;
     };
 
     std::ostringstream output;
