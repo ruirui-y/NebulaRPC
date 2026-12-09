@@ -81,11 +81,6 @@ std::size_t TcpConnection::PendingOutputBytes() const noexcept
     return output_buffer_.ReadableBytes();
 }
 
-std::size_t TcpConnection::PendingInputBytes() const noexcept
-{
-    return input_buffer_.ReadableBytes();
-}
-
 std::uint64_t TcpConnection::HighWatermarkCount() const noexcept
 {
     return high_watermark_count_.load();
@@ -206,14 +201,7 @@ void TcpConnection::HandleRead()
     const ssize_t n = input_buffer_.ReadFd(socket_.Fd(), &saved_errno);
     if (n > 0)
     {
-        // 协程挂着等读时先把这份数据交给它，与普通 MessageCallback 互斥
-        if (one_shot_read_callback_)
-        {
-            auto callback = std::move(one_shot_read_callback_);
-            one_shot_read_callback_ = nullptr;
-            callback(&input_buffer_);
-        }
-        else if (message_callback_)
+        if (message_callback_)
         {
             message_callback_(shared_from_this(), &input_buffer_);
         }
@@ -258,28 +246,6 @@ void TcpConnection::HandleClose()
 
     SetState(State::kDisconnected);
     channel_->DisableAll();
-
-    // 把还挂着等 I/O 的协程叫醒：读侧给 nullptr，写侧给 false
-    if (one_shot_read_callback_)
-    {
-        auto callback = std::move(one_shot_read_callback_);
-        one_shot_read_callback_ = nullptr;
-        loop_->QueueInLoop([callback = std::move(callback)]
-            {
-                callback(nullptr);
-            });
-    }
-
-    if (one_shot_write_callback_)
-    {
-        auto callback = std::move(one_shot_write_callback_);
-        one_shot_write_callback_ = nullptr;
-        loop_->QueueInLoop([callback = std::move(callback)]
-            {
-                callback(false);
-            });
-    }
-
     auto guard = shared_from_this();
     if (connection_callback_)
     {
@@ -372,17 +338,6 @@ void TcpConnection::WriteOutputBufferInLoop()
             if (channel_->IsWriting())
             {
                 channel_->DisableWriting();
-            }
-
-            // 协程等的是这一批数据发完，先唤醒它；水位恢复仍靠下面的回调
-            if (one_shot_write_callback_)
-            {
-                auto callback = std::move(one_shot_write_callback_);
-                one_shot_write_callback_ = nullptr;
-                loop_->QueueInLoop([callback = std::move(callback)]
-                    {
-                        callback(true);
-                    });
             }
 
             if (write_complete_callback_)

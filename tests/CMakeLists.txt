@@ -68,9 +68,3 @@ target_include_directories(nebula_rpc_reconnect_test PRIVATE ${PROJECT_BINARY_DI
 target_link_libraries(nebula_rpc_reconnect_test PRIVATE nebula_rpc nebula_rpc_echo_proto)
 add_test(NAME nebula_rpc_reconnect_test COMMAND nebula_rpc_reconnect_test)
 set_tests_properties(nebula_rpc_reconnect_test PROPERTIES RUN_SERIAL TRUE)
-
-# 协程读写 awaiter：1000 轮小包往返 + 4MB 大块（写侧必须挂起再恢复），连接断开时协程以 nullptr 退出。
-add_executable(nebula_tcp_coro_read_write_test tcp_coro_read_write_test.cpp)
-target_link_libraries(nebula_tcp_coro_read_write_test PRIVATE nebula_net)
-add_test(NAME nebula_tcp_coro_read_write_test COMMAND nebula_tcp_coro_read_write_test)
-set_tests_properties(nebula_tcp_coro_read_write_test PROPERTIES RUN_SERIAL TRUE)

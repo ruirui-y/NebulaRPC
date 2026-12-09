@@ -63,33 +63,6 @@ public:
         close_callback_ = std::move(cb);
     }
 
-    // 协程用的一次性钩子：只保留一个，触发后自动摘除；设置前须在 loop 线程
-    void SetOneShotReadCallback(OneShotReadCallback cb)
-    {
-        one_shot_read_callback_ = std::move(cb);
-    }
-
-    void ClearOneShotReadCallback() noexcept
-    {
-        one_shot_read_callback_ = nullptr;
-    }
-
-    void SetOneShotWriteCallback(OneShotWriteCallback cb)
-    {
-        one_shot_write_callback_ = std::move(cb);
-    }
-
-    void ClearOneShotWriteCallback() noexcept
-    {
-        one_shot_write_callback_ = nullptr;
-    }
-
-    // 协程拿到这个缓冲后自己拆包，拆完由它 Retrieve，别在别处再读同一份
-    [[nodiscard]] Buffer* GetInputBuffer() noexcept
-    {
-        return &input_buffer_;
-    }
-
     // 软水位：待发字节首次越线通知一次，恢复靠 WriteCompleteCallback
     void SetHighWatermarkCallback(HighWatermarkCallback cb, std::size_t high_watermark);
     // 硬上限：待发字节越线即断连并丢弃待发数据，0 表示不限制
@@ -99,7 +72,6 @@ public:
 
     // 只能在所属 loop 线程读
     [[nodiscard]] std::size_t PendingOutputBytes() const noexcept;
-    [[nodiscard]] std::size_t PendingInputBytes() const noexcept;
     [[nodiscard]] std::uint64_t HighWatermarkCount() const noexcept;
     [[nodiscard]] std::uint64_t OverloadCloseCount() const noexcept;
 
@@ -147,8 +119,6 @@ private:
     WriteCompleteCallback write_complete_callback_;
     CloseCallback close_callback_;
     HighWatermarkCallback high_watermark_callback_;
-    OneShotReadCallback one_shot_read_callback_;
-    OneShotWriteCallback one_shot_write_callback_;
 
     std::size_t high_watermark_{0};
     std::size_t max_output_buffer_bytes_{0};
