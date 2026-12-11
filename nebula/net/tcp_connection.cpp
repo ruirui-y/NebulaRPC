@@ -55,6 +55,18 @@ TcpConnection::TcpConnection(EventLoop* loop, int socket_fd, std::string name)
 
 TcpConnection::~TcpConnection() = default;
 
+// 记下业务挂上来的数据；框架只负责让它跟着连接一起释放，不认识里面的类型
+void TcpConnection::SetContext(std::shared_ptr<void> context)
+{
+    context_ = std::move(context);
+}
+
+// 取回业务挂的数据，没挂过就是空
+std::shared_ptr<void> TcpConnection::GetContext() const noexcept
+{
+    return context_;
+}
+
 bool TcpConnection::Connected() const noexcept
 {
     return state_.load() == State::kConnected;

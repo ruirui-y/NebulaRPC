@@ -71,6 +71,11 @@ public:
     // 输入水位：单次读事件后残留的可读字节仍越线即断连（防对端只发不读），0 表示不限制
     void SetInputBufferLimit(std::size_t limit) noexcept;
 
+    // 业务数据槽：挂一份跟这条连接同生命周期的对象，框架不认识它的类型所以是 void。
+    // 谁挂谁取，都在连接自己的 loop 线程上，框架不做跨线程保护。
+    void SetContext(std::shared_ptr<void> context);
+    [[nodiscard]] std::shared_ptr<void> GetContext() const noexcept;
+
     // 只能在所属 loop 线程读
     [[nodiscard]] std::size_t PendingOutputBytes() const noexcept;
     [[nodiscard]] std::uint64_t SoftWatermarkCount() const noexcept;
@@ -120,6 +125,7 @@ private:
     WriteCompleteCallback write_complete_callback_;
     CloseCallback close_callback_;
     SoftOutputWatermarkCallback soft_output_callback_;
+    std::shared_ptr<void> context_;                                                             // 业务挂上来的数据，框架只负责跟着连接释放
 
     std::size_t soft_output_watermark_{0};
     std::size_t hard_output_limit_{0};
