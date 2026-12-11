@@ -479,6 +479,84 @@ bool RunForcedCloseFailsPendingCase()
     return passed;
 }
 
+// Case 5：设了软水位但没注册回调 —— 越线必须安静地走过去：不崩、不计数、不断连
+bool RunSoftWatermarkWithoutCallbackCase()
+{
+    using namespace std::chrono_literals;
+
+    constexpr std::uint16_t kPort = 39006;
+    constexpr std::size_t kWatermark = 1U * 1024U * 1024U;
+
+    nebula::net::EventLoop loop;
+    nebula::net::TcpServer server(&loop, "127.0.0.1", kPort);
+
+    auto established = std::make_shared<std::atomic_bool>(false);
+    auto held_conn = std::make_shared<nebula::net::TcpConnectionPtr>();
+
+    server.SetConnectionCallback(
+        [established, held_conn](const nebula::net::TcpConnectionPtr& conn)
+        {
+            if (!conn->Connected())
+            {
+                return;
+            }
+
+            established->store(true);
+            *held_conn = conn;
+
+            // 灌 8MB：越过了 1MB 软水位，但这轮没注册回调，应该走早退分支
+            const std::string chunk(64U * 1024U, 'x');
+
+            for (int i = 0; i < 128; ++i)
+            {
+                conn->Write(chunk);
+                conn->Flush();
+            }
+        });
+
+    // 关键：水位设了，回调传空 —— 正好覆盖 NotifySoftWatermark 里 callback == nullptr 的早退分支
+    server.SetSoftOutputWatermark(nullptr, kWatermark);
+    // 不设硬上限：这条用例要判断"断没断"，不能让它被上限掐掉
+    server.Start(0);
+
+    auto raw_fd = std::make_shared<int>(-1);
+
+    // 慢客户端：连上就不读，让待发一直堆在 output_buffer 里
+    loop.RunAfter(200ms, [&, raw_fd]
+        {
+            *raw_fd = ConnectRaw(kPort);
+        });
+
+    bool passed = false;
+
+    loop.RunAfter(1500ms,
+        [&, established, held_conn]
+        {
+            const bool has_conn = *held_conn != nullptr;
+            const int watermark_count = has_conn ? static_cast<int>((*held_conn)->SoftWatermarkCount()) : -1;
+            const bool still_connected = has_conn && (*held_conn)->Connected();
+
+            std::cout << "---------- backpressure soft watermark without callback ----------\n";
+            std::cout << "[gate] established=" << established->load()
+                << ", soft_watermark_count=" << watermark_count
+                << ", still_connected=" << still_connected
+                << "\n";
+            std::cout << "-----------------------------------------------------------------\n";
+
+            passed = established->load() && watermark_count == 0 && still_connected;
+            loop.Quit();
+        });
+
+    loop.Loop();
+
+    if (*raw_fd >= 0)
+    {
+        ::close(*raw_fd);
+    }
+
+    return passed;
+}
+
 }  // namespace
 
 int main()
@@ -504,6 +582,12 @@ int main()
     if (!RunForcedCloseFailsPendingCase())
     {
         std::cerr << "backpressure forced close case failed\n";
+        return 1;
+    }
+
+    if (!RunSoftWatermarkWithoutCallbackCase())
+    {
+        std::cerr << "backpressure soft watermark without callback case failed\n";
         return 1;
     }
 

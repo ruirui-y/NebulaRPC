@@ -780,6 +780,9 @@ else
      `output_buffer_.ReadableBytes() + data.size() > high_watermark_`
      且之前未超 -> 触发回调；
    - 上层（RpcChannel/业务）收到回调后选择：暂停发送新请求 / `Shutdown` 该连接。
+   > 2026-12-11 改名（旧名只保留在这份历史笔记里，代码已全部换掉）：
+   > `SetHighWatermarkCallback` → `SetSoftOutputWatermark`（回调类型 → `SoftOutputWatermarkCallback`）、
+   > `SetMaxOutputBufferBytes` → `SetHardOutputLimit`、`SetMaxInputBufferBytes` → `SetInputBufferLimit`。
 2. pending 数量上限（防客户端无限堆积在途请求）：
    - `RpcChannel` 增加 `max_pending_calls`（如 10000）；
    - `RegisterAndSend` 里 `pending_calls_.size() >= max` 时直接

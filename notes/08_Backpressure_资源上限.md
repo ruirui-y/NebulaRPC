@@ -37,6 +37,9 @@ nebula/net/tcp_connection.h/.cpp
   + ForceClose() / ForceCloseInLoop()     立即关闭，不等 output_buffer 排空
   + NotifyHighWatermark(before, after)    越线判定 + 通知
   + PendingOutputBytes() / HighWatermarkCount() / OverloadCloseCount()   观测
+  > 2026-12-11 改名：SetHighWatermarkCallback→SetSoftOutputWatermark、SetMaxOutputBufferBytes→SetHardOutputLimit、
+  > SetMaxInputBufferBytes→SetInputBufferLimit；回调类型 HighWatermarkCallback→SoftOutputWatermarkCallback、
+  > 计数器 HighWatermarkCount→SoftWatermarkCount。下面 map 里的旧名只当历史记录看。
 
 nebula/net/tcp_server.h/.cpp
 nebula/net/tcp_client.h/.cpp
