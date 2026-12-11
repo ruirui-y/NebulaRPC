@@ -1,7 +1,6 @@
 # PostgreSQL 异步访问层：四条 Pipeline 连接，全程不阻塞 EventLoop。
 #
-# 需要 libpq-dev，所以做成可选目标：默认不编，NebulaRPC 主库保持零系统依赖。
-# 要编就在根 CMakeLists 加 -DNEBULA_ENABLE_PG=ON（见 nebula/CMakeLists.txt）。
+# 需要 libpq-dev。这个目录是无条件编的（用户要求：不加开关，直接全量编译）。
 find_package(Threads REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBPQ REQUIRED IMPORTED_TARGET libpq>=14)

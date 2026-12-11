@@ -5,6 +5,7 @@
 #include <libpq-fe.h>
 
 #include <coroutine>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -65,6 +66,10 @@ public:
     {
         return loop_;
     }
+
+    // 还没交回协程的查询条数（已发出去等结果 + 结果到了还没交付）。
+    // 停服时靠它判断"还有没有活没干完"，0 才允许关连接。
+    [[nodiscard]] std::size_t InFlightCount() const noexcept;
 
 private:
     // 已经发出去、还没收到结果的请求。

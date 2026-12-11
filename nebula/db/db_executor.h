@@ -43,6 +43,9 @@ public:
     // 某一类连接现在可不可用。分类判断：读挂了不影响写。
     [[nodiscard]] bool Connected(QueryKind kind) const noexcept;
 
+    // 四条连接加起来还有多少查询没交付。停服排空用它，0 表示活干完了。
+    [[nodiscard]] std::size_t InFlight() const noexcept;
+
 private:
     QueryAwaiter Submit(QueryKind kind, std::string sql, std::vector<std::string> params);
 

@@ -80,6 +80,12 @@ void DbConnection::Start()
 }
 
 // 连上了、并且已经切进 Pipeline 模式，才算可用。
+// 在途查询数：发出去等结果的 + 结果到了还没交回协程的
+std::size_t DbConnection::InFlightCount() const noexcept
+{
+    return in_flight_.size() + completed_.size();
+}
+
 bool DbConnection::Connected() const noexcept
 {
     return state_ == State::kReady;

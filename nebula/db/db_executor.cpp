@@ -62,6 +62,20 @@ QueryAwaiter DbExecutor::Submit(QueryKind kind, std::string sql, std::vector<std
 }
 
 // 某一类连接是否可用。
+// 四条连接的在途数相加：停服时主循环每 50ms 问一次，直到归零
+std::size_t DbExecutor::InFlight() const noexcept
+{
+    std::size_t total = 0;
+    for (const auto& connection : connections_)
+    {
+        if (connection)
+        {
+            total += connection->InFlightCount();
+        }
+    }
+    return total;
+}
+
 bool DbExecutor::Connected(QueryKind kind) const noexcept
 {
     const std::size_t index = KindIndex(kind);
