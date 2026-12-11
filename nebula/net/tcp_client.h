@@ -42,18 +42,18 @@ public:
     }
 
     // 以下三个配置在建连成功时逐条应用到新连接
-    void SetHighWatermarkCallback(HighWatermarkCallback cb, std::size_t high_watermark)
+    void SetSoftOutputWatermark(SoftOutputWatermarkCallback cb, std::size_t soft_output_watermark)
     {
-        high_watermark_callback_ = std::move(cb);
-        high_watermark_ = high_watermark;
+        soft_output_callback_ = std::move(cb);
+        soft_output_watermark_ = soft_output_watermark;
     }
-    void SetMaxOutputBufferBytes(std::size_t limit) noexcept
+    void SetHardOutputLimit(std::size_t limit) noexcept
     {
-        max_output_buffer_bytes_ = limit;
+        hard_output_limit_ = limit;
     }
-    void SetMaxInputBufferBytes(std::size_t limit) noexcept
+    void SetInputBufferLimit(std::size_t limit) noexcept
     {
-        max_input_buffer_bytes_ = limit;
+        input_buffer_limit_ = limit;
     }
 
     void Connect();
@@ -78,10 +78,10 @@ private:
     WriteCompleteCallback write_complete_callback_;
     ConnectErrorCallback connect_error_callback_;
 
-    HighWatermarkCallback high_watermark_callback_;
-    std::size_t high_watermark_{0};
-    std::size_t max_output_buffer_bytes_{0};
-    std::size_t max_input_buffer_bytes_{0};
+    SoftOutputWatermarkCallback soft_output_callback_;
+    std::size_t soft_output_watermark_{0};
+    std::size_t hard_output_limit_{0};
+    std::size_t input_buffer_limit_{0};
 
     TcpConnectionPtr connection_;
     bool connect_{false};

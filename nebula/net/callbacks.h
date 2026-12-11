@@ -17,7 +17,7 @@ using ConnectionCallback = std::function<void(const TcpConnectionPtr&)>;
 using MessageCallback = std::function<void(const TcpConnectionPtr&, Buffer*)>;
 using WriteCompleteCallback = std::function<void(const TcpConnectionPtr&)>;
 using CloseCallback = std::function<void(const TcpConnectionPtr&)>;
-// 第二个参数是越过水位时的待发字节数
-using HighWatermarkCallback = std::function<void(const TcpConnectionPtr&, std::size_t)>;
+// 第二个参数是刚越过软水位时的待发字节数；软水位只通知，不限制上限
+using SoftOutputWatermarkCallback = std::function<void(const TcpConnectionPtr&, std::size_t)>;
 
 }  // namespace nebula::net

@@ -63,16 +63,17 @@ public:
         close_callback_ = std::move(cb);
     }
 
-    // 软水位：待发字节首次越线通知一次，恢复靠 WriteCompleteCallback
-    void SetHighWatermarkCallback(HighWatermarkCallback cb, std::size_t high_watermark);
-    // 硬上限：待发字节越线即断连并丢弃待发数据，0 表示不限制
-    void SetMaxOutputBufferBytes(std::size_t limit) noexcept;
-    // 输入水位：单次读事件后残留的可读字节仍越线即断连，0 表示不限制
-    void SetMaxInputBufferBytes(std::size_t limit) noexcept;
+    // 软水位：待发字节首次越线只通知一次，不丢数据也不断连，要重新收到通知得靠
+    // WriteCompleteCallback 把待发量压回线下；它不是上限，上限见下一行
+    void SetSoftOutputWatermark(SoftOutputWatermarkCallback cb, std::size_t soft_output_watermark);
+    // 硬上限：待发字节越线即丢这一条并断连（保护进程内存），0 表示不限制
+    void SetHardOutputLimit(std::size_t limit) noexcept;
+    // 输入水位：单次读事件后残留的可读字节仍越线即断连（防对端只发不读），0 表示不限制
+    void SetInputBufferLimit(std::size_t limit) noexcept;
 
     // 只能在所属 loop 线程读
     [[nodiscard]] std::size_t PendingOutputBytes() const noexcept;
-    [[nodiscard]] std::uint64_t HighWatermarkCount() const noexcept;
+    [[nodiscard]] std::uint64_t SoftWatermarkCount() const noexcept;
     [[nodiscard]] std::uint64_t OverloadCloseCount() const noexcept;
 
     void ConnectEstablished();
@@ -103,7 +104,7 @@ private:
 
     void ShutdownInLoop();
     void ForceCloseInLoop();
-    void NotifyHighWatermark(std::size_t before, std::size_t after);
+    void NotifySoftWatermark(std::size_t before, std::size_t after);
 
     EventLoop* loop_;
     const std::string name_;
@@ -118,12 +119,12 @@ private:
     MessageCallback message_callback_;
     WriteCompleteCallback write_complete_callback_;
     CloseCallback close_callback_;
-    HighWatermarkCallback high_watermark_callback_;
+    SoftOutputWatermarkCallback soft_output_callback_;
 
-    std::size_t high_watermark_{0};
-    std::size_t max_output_buffer_bytes_{0};
-    std::size_t max_input_buffer_bytes_{0};
-    std::atomic_uint64_t high_watermark_count_{0};
+    std::size_t soft_output_watermark_{0};
+    std::size_t hard_output_limit_{0};
+    std::size_t input_buffer_limit_{0};
+    std::atomic_uint64_t soft_watermark_count_{0};
     std::atomic_uint64_t overload_close_count_{0};
 };
 

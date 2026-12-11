@@ -1,5 +1,6 @@
 #include "nebula/net/tcp_connection.h"
 
+#include "nebula/base/logger.h"
 #include "nebula/net/channel.h"
 #include "nebula/net/event_loop.h"
 
@@ -59,21 +60,21 @@ bool TcpConnection::Connected() const noexcept
     return state_.load() == State::kConnected;
 }
 
-void TcpConnection::SetHighWatermarkCallback(HighWatermarkCallback cb,
-                                             std::size_t high_watermark)
+void TcpConnection::SetSoftOutputWatermark(SoftOutputWatermarkCallback cb,
+                                             std::size_t soft_output_watermark)
 {
-    high_watermark_callback_ = std::move(cb);
-    high_watermark_ = high_watermark;
+    soft_output_callback_ = std::move(cb);
+    soft_output_watermark_ = soft_output_watermark;
 }
 
-void TcpConnection::SetMaxOutputBufferBytes(std::size_t limit) noexcept
+void TcpConnection::SetHardOutputLimit(std::size_t limit) noexcept
 {
-    max_output_buffer_bytes_ = limit;
+    hard_output_limit_ = limit;
 }
 
-void TcpConnection::SetMaxInputBufferBytes(std::size_t limit) noexcept
+void TcpConnection::SetInputBufferLimit(std::size_t limit) noexcept
 {
-    max_input_buffer_bytes_ = limit;
+    input_buffer_limit_ = limit;
 }
 
 std::size_t TcpConnection::PendingOutputBytes() const noexcept
@@ -81,9 +82,9 @@ std::size_t TcpConnection::PendingOutputBytes() const noexcept
     return output_buffer_.ReadableBytes();
 }
 
-std::uint64_t TcpConnection::HighWatermarkCount() const noexcept
+std::uint64_t TcpConnection::SoftWatermarkCount() const noexcept
 {
-    return high_watermark_count_.load();
+    return soft_watermark_count_.load();
 }
 
 std::uint64_t TcpConnection::OverloadCloseCount() const noexcept
@@ -207,8 +208,8 @@ void TcpConnection::HandleRead()
         }
 
         // 检查放在回调之后：合法帧会被消费掉，残留越线说明对端在灌无效流量
-        if (max_input_buffer_bytes_ > 0U &&
-            input_buffer_.ReadableBytes() > max_input_buffer_bytes_)
+        if (input_buffer_limit_ > 0U &&
+            input_buffer_.ReadableBytes() > input_buffer_limit_)
         {
             overload_close_count_.fetch_add(1);
             ForceCloseInLoop();
@@ -283,14 +284,16 @@ void TcpConnection::WriteInLoop(std::string data)
     const std::size_t pending = before + data.size();
 
     // 硬上限在真正入队前检查；Write 本身绝不触发 send。
-    if (max_output_buffer_bytes_ > 0U && pending > max_output_buffer_bytes_)
+    if (hard_output_limit_ > 0U && pending > hard_output_limit_)
     {
         overload_close_count_.fetch_add(1);
+        // 这一行以前没有：越上限直接断连，线上只能看到"连接莫名其妙断了"
+        NLOG_WARN("连接 {} 待发 {} 字节越硬上限 {} 字节，丢弃这一条并断开", name_, pending, hard_output_limit_);
         ForceCloseInLoop();
         return;
     }
 
-    NotifyHighWatermark(before, pending);
+    NotifySoftWatermark(before, pending);
     output_buffer_.Append(data.data(), data.size());
 }
 
@@ -411,24 +414,24 @@ void TcpConnection::ForceCloseInLoop()
     HandleClose();
 }
 
-void TcpConnection::NotifyHighWatermark(std::size_t before, std::size_t after)
+void TcpConnection::NotifySoftWatermark(std::size_t before, std::size_t after)
 {
-    if (high_watermark_ == 0U || high_watermark_callback_ == nullptr)
+    if (soft_output_watermark_ == 0U || soft_output_callback_ == nullptr)
     {
         return;
     }
 
     // before < 水位 <= after：只在越线那一刻通知，天然防抖，不需要额外迟滞状态
-    if (before >= high_watermark_ || after < high_watermark_)
+    if (before >= soft_output_watermark_ || after < soft_output_watermark_)
     {
         return;
     }
 
-    high_watermark_count_.fetch_add(1);
+    soft_watermark_count_.fetch_add(1);
 
     // 走队列：回调里业务可能 Shutdown，不能在写路径中间改连接状态
     auto self = shared_from_this();
-    loop_->QueueInLoop([self, cb = high_watermark_callback_, after]
+    loop_->QueueInLoop([self, cb = soft_output_callback_, after]
         {
             cb(self, after);
         });

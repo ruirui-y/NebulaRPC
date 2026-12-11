@@ -61,7 +61,7 @@ int main(int argc, char** argv)
     server.RegisterService(&echo_service);
 
     // 软水位只做可观测；越过硬上限才真的踢连接，那是内存的最终闸门
-    server.SetHighWatermarkCallback(
+    server.SetSoftOutputWatermark(
         [](const nebula::net::TcpConnectionPtr& conn, std::size_t pending_bytes)
         {
             std::cout << "[backpressure] slow consumer on " << conn->Name()
@@ -69,7 +69,7 @@ int main(int argc, char** argv)
         },
         4U * 1024U * 1024U);
 
-    server.SetMaxOutputBufferBytes(16U * 1024U * 1024U);
+    server.SetHardOutputLimit(16U * 1024U * 1024U);
 
     // SIGTERM -> 停 accept -> 等在途请求清零（上限 10s）-> 逐个 Shutdown -> 退出
     g_loop = &loop;

@@ -52,17 +52,17 @@ public:
     void SetShutdownCompleteCallback(std::function<void()> callback);
 
     // 转发到底层 TcpServer，建连时逐条应用到新连接
-    void SetHighWatermarkCallback(net::HighWatermarkCallback cb, std::size_t high_watermark)
+    void SetSoftOutputWatermark(net::SoftOutputWatermarkCallback cb, std::size_t soft_output_watermark)
     {
-        server_.SetHighWatermarkCallback(std::move(cb), high_watermark);
+        server_.SetSoftOutputWatermark(std::move(cb), soft_output_watermark);
     }
-    void SetMaxOutputBufferBytes(std::size_t limit) noexcept
+    void SetHardOutputLimit(std::size_t limit) noexcept
     {
-        server_.SetMaxOutputBufferBytes(limit);
+        server_.SetHardOutputLimit(limit);
     }
-    void SetMaxInputBufferBytes(std::size_t limit) noexcept
+    void SetInputBufferLimit(std::size_t limit) noexcept
     {
-        server_.SetMaxInputBufferBytes(limit);
+        server_.SetInputBufferLimit(limit);
     }
 
 private:

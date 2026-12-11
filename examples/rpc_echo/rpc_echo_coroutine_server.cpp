@@ -62,7 +62,7 @@ int main(int argc, char** argv)
 
     server.RegisterCoroutineService(&echo_service);
 
-    server.SetHighWatermarkCallback(
+    server.SetSoftOutputWatermark(
         [](const nebula::net::TcpConnectionPtr& conn,
             std::size_t pending_bytes)
         {
@@ -73,7 +73,7 @@ int main(int argc, char** argv)
         },
         4U * 1024U * 1024U);
 
-    server.SetMaxOutputBufferBytes(16U * 1024U * 1024U);
+    server.SetHardOutputLimit(16U * 1024U * 1024U);
 
     g_loop = &loop;
 

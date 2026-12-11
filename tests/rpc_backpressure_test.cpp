@@ -216,7 +216,7 @@ bool RunOutputWatermarkCase()
             if (!conn->Connected())
             {
                 overload_closes->store(static_cast<int>(conn->OverloadCloseCount()));
-                conn_watermark_count->store(static_cast<int>(conn->HighWatermarkCount()));
+                conn_watermark_count->store(static_cast<int>(conn->SoftWatermarkCount()));
                 return;
             }
 
@@ -240,7 +240,7 @@ bool RunOutputWatermarkCase()
             }
         });
 
-    server.SetHighWatermarkCallback(
+    server.SetSoftOutputWatermark(
         [watermark_hits](const nebula::net::TcpConnectionPtr& conn, std::size_t pending_bytes)
         {
             (void)conn;
@@ -249,7 +249,7 @@ bool RunOutputWatermarkCase()
         },
         kHighWatermark);
 
-    server.SetMaxOutputBufferBytes(kHardLimit);
+    server.SetHardOutputLimit(kHardLimit);
     server.Start(0);
 
     auto raw_fd = std::make_shared<int>(-1);
@@ -267,7 +267,7 @@ bool RunOutputWatermarkCase()
         {
             std::cout << "---------- backpressure output watermark detail ----------\n";
             std::cout << "[gate] established=" << established->load()
-                << ", high_watermark_hits=" << watermark_hits->load()
+                << ", soft_output_watermark_hits=" << watermark_hits->load()
                 << ", conn_watermark_count=" << conn_watermark_count->load()
                 << ", overload_closes=" << overload_closes->load()
                 << ", peak_pending_bytes=" << peak_pending->load()
@@ -326,7 +326,7 @@ bool RunInputWatermarkCase()
             }
         });
 
-    server.SetMaxInputBufferBytes(kInputLimit);
+    server.SetInputBufferLimit(kInputLimit);
     server.Start(0);
 
     auto raw_fd = std::make_shared<int>(-1);
@@ -427,7 +427,7 @@ bool RunForcedCloseFailsPendingCase()
             overload_closes->store(static_cast<int>(conn->OverloadCloseCount()));
         });
 
-    server.SetMaxOutputBufferBytes(kHardLimit);
+    server.SetHardOutputLimit(kHardLimit);
     server.Start(0);
 
     nebula::rpc::RpcChannel channel(&loop, "127.0.0.1", kPort);

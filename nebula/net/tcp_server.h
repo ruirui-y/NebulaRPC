@@ -36,18 +36,18 @@ public:
     }
 
     // 以下三个配置在 NewConnection 时逐条应用到新建连接
-    void SetHighWatermarkCallback(HighWatermarkCallback cb, std::size_t high_watermark)
+    void SetSoftOutputWatermark(SoftOutputWatermarkCallback cb, std::size_t soft_output_watermark)
     {
-        high_watermark_callback_ = std::move(cb);
-        high_watermark_ = high_watermark;
+        soft_output_callback_ = std::move(cb);
+        soft_output_watermark_ = soft_output_watermark;
     }
-    void SetMaxOutputBufferBytes(std::size_t limit) noexcept
+    void SetHardOutputLimit(std::size_t limit) noexcept
     {
-        max_output_buffer_bytes_ = limit;
+        hard_output_limit_ = limit;
     }
-    void SetMaxInputBufferBytes(std::size_t limit) noexcept
+    void SetInputBufferLimit(std::size_t limit) noexcept
     {
-        max_input_buffer_bytes_ = limit;
+        input_buffer_limit_ = limit;
     }
 
     void SetIoLoopInitCallback(EventLoopInitCallback callback);  // 设置每个处理连接的 Loop 启动前要做的准备工作
@@ -74,11 +74,11 @@ private:
     ConnectionCallback connection_callback_;
     MessageCallback message_callback_;
     WriteCompleteCallback write_complete_callback_;
-    HighWatermarkCallback high_watermark_callback_;
+    SoftOutputWatermarkCallback soft_output_callback_;
     EventLoopInitCallback io_loop_init_callback_;
-    std::size_t high_watermark_{0};
-    std::size_t max_output_buffer_bytes_{0};
-    std::size_t max_input_buffer_bytes_{0};
+    std::size_t soft_output_watermark_{0};
+    std::size_t hard_output_limit_{0};
+    std::size_t input_buffer_limit_{0};
     bool started_{false};
     bool stopping_{false};
     bool closing_{false};
